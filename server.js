@@ -7,11 +7,11 @@ const { parseManual, validateModel } = require('./lib/parser');
 const { parseManualWithClaude, hasCredentials } = require('./lib/claude-parser');
 const { layoutModel } = require('./lib/layout');
 const { toBpmnXml } = require('./lib/bpmn-xml');
-const { Store } = require('./lib/store');
+const { createStore } = require('./lib/store');
 const engine = require('./lib/engine');
 
 const app = express();
-const store = new Store();
+const store = createStore();
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -55,10 +55,10 @@ app.get('/api/templates', wrap((req, res) => {
   })));
 }));
 
-app.post('/api/templates', wrap((req, res) => {
+app.post('/api/templates', wrap(async (req, res) => {
   const { model, sourceText, parsedBy } = req.body || {};
   const validated = validateModel(model);
-  const t = store.addTemplate(validated, sourceText, parsedBy);
+  const t = await store.addTemplate(validated, sourceText, parsedBy);
   res.json(t);
 }));
 
@@ -68,8 +68,8 @@ app.get('/api/templates/:id', wrap((req, res) => {
   res.json({ ...t, layout: layoutModel(t.model) });
 }));
 
-app.delete('/api/templates/:id', wrap((req, res) => {
-  store.removeTemplate(req.params.id);
+app.delete('/api/templates/:id', wrap(async (req, res) => {
+  await store.removeTemplate(req.params.id);
   res.json({ ok: true });
 }));
 
@@ -92,13 +92,13 @@ app.get('/api/instances', wrap((req, res) => {
   })));
 }));
 
-app.post('/api/templates/:id/instances', wrap((req, res) => {
+app.post('/api/templates/:id/instances', wrap(async (req, res) => {
   const t = store.getTemplate(req.params.id);
   if (!t) throw new Error('템플릿을 찾을 수 없습니다.');
   const { name, userId } = req.body || {};
   const user = userId ? store.getUser(userId) : null;
   const instance = engine.createInstance(store, t, { name, initiator: user ? user.name : null });
-  store.addInstance(instance);
+  await store.addInstance(instance);
   res.json(instance);
 }));
 
@@ -114,7 +114,7 @@ app.get('/api/instances/:id', wrap((req, res) => {
   });
 }));
 
-app.post('/api/instances/:id/tasks/:taskId/complete', wrap((req, res) => {
+app.post('/api/instances/:id/tasks/:taskId/complete', wrap(async (req, res) => {
   const i = store.getInstance(req.params.id);
   if (!i) throw new Error('인스턴스를 찾을 수 없습니다.');
   const t = store.getTemplate(i.templateId);
@@ -130,7 +130,7 @@ app.post('/api/instances/:id/tasks/:taskId/complete', wrap((req, res) => {
   engine.completeTask(store, i, t.model, req.params.taskId, {
     user: user ? user.name : null, decision, comment,
   });
-  store.save();
+  await store.saveInstance(i);
   res.json({ ok: true, instance: { ...i, nodeStates: engine.nodeStates(i) } });
 }));
 
@@ -141,12 +141,12 @@ function userCanDo(user, task) {
 
 app.get('/api/users', wrap((req, res) => res.json(store.users)));
 
-app.post('/api/users', wrap((req, res) => {
+app.post('/api/users', wrap(async (req, res) => {
   const { name, roles } = req.body || {};
   if (!name || !Array.isArray(roles) || roles.length === 0) {
     throw new Error('이름과 역할이 필요합니다.');
   }
-  res.json(store.addUser(name.trim(), roles.map(r => String(r).trim()).filter(Boolean)));
+  res.json(await store.addUser(name.trim(), roles.map(r => String(r).trim()).filter(Boolean)));
 }));
 
 app.get('/api/users/:id/tasks', wrap((req, res) => {
@@ -173,10 +173,19 @@ app.get('/api/status', wrap((req, res) => {
 
 const PORT = process.env.PORT || 3000;
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`BPMN 그룹웨어 서버 실행 중: http://localhost:${PORT}`);
-    console.log(`Claude 파서: ${hasCredentials() ? '사용 가능' : '비활성(규칙 기반 파서 사용) — ANTHROPIC_API_KEY 설정 시 활성화'}`);
-  });
+  store.init()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`BPMN 그룹웨어 서버 실행 중: http://localhost:${PORT}`);
+        console.log(`저장소: ${process.env.DATABASE_URL ? 'PostgreSQL' : 'JSON 파일(로컬)'}`);
+        console.log(`Claude 파서: ${hasCredentials() ? '사용 가능' : '비활성(규칙 기반 파서 사용) — ANTHROPIC_API_KEY 설정 시 활성화'}`);
+      });
+    })
+    .catch(err => {
+      console.error('저장소 초기화 실패:', err.message);
+      process.exit(1);
+    });
 }
 
 module.exports = app;
+module.exports.store = store;

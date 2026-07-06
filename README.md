@@ -24,16 +24,29 @@ npm start
 
 API 키가 없으면 규칙 기반 파서로 자동 폴백합니다.
 
-## Railway 배포
+## Railway 배포 (PostgreSQL)
 
-1. Railway 대시보드 → **New Project → Deploy from GitHub repo** → 이 저장소 선택
-2. 배포 브랜치 확인 (Settings → Source). `railway.json`이 빌드/시작/헬스체크를 자동 구성합니다.
-3. **데이터 영속화 (권장)**: 서비스에 **Volume**을 추가하고 마운트 경로를 `/data`로 지정한 뒤,
-   환경변수 `DATA_DIR=/data` 를 설정합니다. 볼륨이 없으면 재배포 시 템플릿/업무 데이터가 초기화됩니다.
-4. **환경변수 (선택)**: `ANTHROPIC_API_KEY` 를 설정하면 Claude AI 파서가 활성화됩니다.
-5. Settings → Networking → **Generate Domain** 으로 공개 URL을 발급받습니다.
+1. Railway 대시보드 → **New Project → Deploy from GitHub repo** → 이 저장소 선택.
+   `railway.json`이 빌드/시작/헬스체크를 자동 구성합니다.
+2. 프로젝트 캔버스에서 **+ New → Database → Add PostgreSQL** 로 Postgres 서비스를 추가합니다.
+3. 앱 서비스 → **Variables** 에 다음을 추가합니다:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`  ← Postgres 서비스 참조(Reference)로 연결
+   - `ANTHROPIC_API_KEY` (선택) — Claude AI 파서 활성화
+4. Settings → Networking → **Generate Domain** 으로 공개 URL을 발급받습니다.
 
-`PORT` 는 Railway가 자동 주입하며 서버가 이를 그대로 사용합니다.
+`PORT` 는 Railway가 자동 주입합니다. 앱은 첫 기동 시 테이블(`app_docs`, `app_meta`)을
+자동 생성하고 기본 사용자를 시드하므로 별도 마이그레이션이 필요 없습니다.
+
+### 저장소 동작 방식
+
+| 환경 | 조건 | 저장소 |
+|---|---|---|
+| 운영 (Railway) | `DATABASE_URL` 설정됨 | PostgreSQL (`lib/pg-store.js`) |
+| 로컬 개발/테스트 | `DATABASE_URL` 없음 | JSON 파일 `data/db.json` (`lib/file-store.js`) |
+
+외부(공개) Postgres URL처럼 TLS가 필요한 경우 URL에 `sslmode=require`가 포함되어 있으면
+자동으로 SSL을 사용합니다(또는 `PGSSL=require` 설정). Railway 내부 네트워크
+(`postgres.railway.internal`)는 SSL 없이 동작합니다.
 
 ## 업무 매뉴얼 작성 규칙 (규칙 기반 파서)
 

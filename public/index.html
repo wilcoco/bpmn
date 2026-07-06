@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BPMN 업무 그룹웨어</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>⚙️ BPMN 업무 그룹웨어</h1>
+  <div class="user-switch">
+    <label>현재 사용자</label>
+    <select id="userSelect"></select>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="design" class="active">📝 프로세스 설계</button>
+  <button data-tab="templates">📚 템플릿</button>
+  <button data-tab="instances">🚀 진행 중인 업무</button>
+  <button data-tab="inbox">✅ 내 할 일 <span id="inboxCount" class="badge"></span></button>
+  <button data-tab="approvals">🖋️ 결재함 <span id="approvalCount" class="badge"></span></button>
+  <button data-tab="users">👥 사용자</button>
+</nav>
+
+<main>
+  <!-- 프로세스 설계 -->
+  <section id="tab-design" class="tab active">
+    <div class="split">
+      <div class="pane">
+        <h2>업무 매뉴얼 (자연어)</h2>
+        <p class="hint">업무 매뉴얼을 자연어로 서술하면 BPMN 프로세스가 자동 도출됩니다.
+          승인/결재 단계는 결재함과 연동되어 승인·반려 결과에 따라 실제 분기가 실행됩니다.</p>
+        <textarea id="manualText" rows="16" spellcheck="false"></textarea>
+        <div class="row">
+          <select id="parseEngine">
+            <option value="auto">자동 (Claude 가능 시 AI 분석)</option>
+            <option value="rule">규칙 기반 파서</option>
+            <option value="claude">Claude AI 파서</option>
+          </select>
+          <button id="btnParse" class="primary">프로세스 도출 →</button>
+        </div>
+        <div id="parseError" class="error"></div>
+      </div>
+      <div class="pane">
+        <h2>도출된 BPMN 프로세스 <span id="parsedBy" class="tag"></span></h2>
+        <div id="previewDiagram" class="diagram-box"><div class="placeholder">왼쪽에 매뉴얼을 입력하고 [프로세스 도출]을 누르세요</div></div>
+        <div class="row">
+          <button id="btnSaveTemplate" class="primary" disabled>템플릿으로 저장</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 템플릿 목록 -->
+  <section id="tab-templates" class="tab">
+    <h2>프로세스 템플릿</h2>
+    <div id="templateList" class="cards"></div>
+    <div id="templateDetail"></div>
+  </section>
+
+  <!-- 인스턴스 -->
+  <section id="tab-instances" class="tab">
+    <h2>진행 중인 업무 (프로세스 인스턴스)</h2>
+    <div id="instanceList" class="cards"></div>
+    <div id="instanceDetail"></div>
+  </section>
+
+  <!-- 내 할 일 -->
+  <section id="tab-inbox" class="tab">
+    <h2>내 할 일</h2>
+    <div id="inboxList"></div>
+  </section>
+
+  <!-- 결재함 -->
+  <section id="tab-approvals" class="tab">
+    <h2>결재함 — 승인/반려에 따라 프로세스가 분기됩니다</h2>
+    <div id="approvalList"></div>
+  </section>
+
+  <!-- 사용자 -->
+  <section id="tab-users" class="tab">
+    <h2>사용자 및 역할</h2>
+    <div id="userList" class="cards"></div>
+    <h3>사용자 추가</h3>
+    <div class="row">
+      <input id="newUserName" placeholder="이름">
+      <input id="newUserRoles" placeholder="역할 (쉼표 구분, 예: 팀장,결재권자)">
+      <button id="btnAddUser">추가</button>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

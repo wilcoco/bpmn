@@ -1,0 +1,14 @@
+{
+  "name": "bpmn-groupware",
+  "version": "0.1.0",
+  "description": "자연어 업무 매뉴얼 → BPMN 프로세스 도출 → 실행형 협업 그룹웨어",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "express": "^4.19.2"
+  }
+}
